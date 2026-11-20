@@ -8,19 +8,22 @@ A tempo-synced step gate ("transformer" effect) where every step also sets its o
 |---|---|
 | Rate | Step length: 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 |
 | Steps | Pattern length (1 to 16) |
+| Swing | Delays every second step. 50% = straight, about 66% = triplet shuffle, 75% = heaviest |
 | Gate | How much of an "on" step is open (short = choppy, long = smooth) |
 | Depth | How far "off" steps cut. 100% = silence, lower lets some sound through |
+| Shift | Moves every step's filter frequency up or down together, -3 to +3 octaves. Keeps the pattern's shape, so it is good for automated sweeps. Double-click to reset to 0. No effect on Full steps |
 | Smooth | Fade time for gate and filter changes. Raise it if you hear clicks |
 | Reso | Filter resonance. High values add an emphasized peak (output is compensated to stay within about +6 dB) |
 | Mix | Dry/wet |
 | Step button | Toggle the step on/off |
 | Mode button | Click to cycle Full / Low / Band / High |
 | Step knob | That step's filter frequency |
-| Randomize | New random on/off, mode and frequency (80 Hz to 8 kHz) for all 16 steps. Step 1 always stays on. Leaves the global knobs alone. Undo in the DAW reverts it |
+| Set All On Steps | Full / Low / Band / High: sets the filter type of every step that is on. Off steps keep theirs |
+| Randomize | All: new on/off, type and frequency for every step. On/Off, Type, Freq: randomize only that part. Frequencies land between 80 Hz and 8 kHz; step 1 always stays on. DAW undo reverts any of these |
 
 ## Automation
 
-All 55 parameters can be automated from Live or Logic: the 7 global controls (Rate, Steps, Gate, Depth, Smooth, Reso, Mix) plus On, Mode and Freq for each of the 16 steps. The Randomize button itself is not a parameter; it writes new values into the step parameters, so if you press it while recording automation the new pattern gets recorded.
+All 57 parameters can be automated from Live or Logic: the 9 global controls (Rate, Steps, Swing, Gate, Depth, Smooth, Freq Shift, Reso, Mix) plus On, Mode and Freq for each of the 16 steps. The Set All and Randomize buttons are not parameters themselves; they write new values into the step parameters, so if you press one while recording automation the new pattern gets recorded. Projects saved with 0.1.x open with Swing at 50% (straight) and Shift at 0.
 
 The pattern follows the DAW's tempo and position while playing, and keeps running at the DAW tempo while stopped so you can audition it.
 
@@ -56,9 +59,12 @@ installer/build_installer.sh                        # builds dist/Transformer-Ga
 
 Only the Xcode command line tools are needed (no full Xcode). Requires `cmake` and `ninja` (Homebrew).
 
-## Test results (2026-11-18, M4)
+## Test results (2026-11-20, M4, v0.2.0)
 
-- Randomize: 200 rolls, all values in range, step 1 always on
+- Randomize: each scope (On/Off, Type, Freq) changes only its own part; full rolls stay in range with step 1 on (100 rounds)
+- Set All On Steps: only steps that are on change (100 rounds)
+- Freq Shift: octave math and the 20 Hz / upper-limit clamps checked
+- Swing: step boundaries checked at 50% and 75%, and steps never run backwards at 50/60/66.7/75%
 
 - Apple `auval`: AU VALIDATION SUCCEEDED
 - StressTest: 4 sample rates × 6 block sizes (1 to 2048) × random/min/max/stopped-transport parameter sweeps, no invalid output; settings save/restore round trip OK

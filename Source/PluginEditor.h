@@ -25,10 +25,15 @@ private:
     // Global controls
     juce::ComboBox rateBox;
     juce::Label rateLabel;
-    juce::Slider lengthKnob, gateKnob, depthKnob, smoothKnob, resoKnob, mixKnob;
-    juce::Label lengthLabel, gateLabel, depthLabel, smoothLabel, resoLabel, mixLabel;
-    juce::TextButton randomButton { "Randomize" };
+    juce::Slider lengthKnob, swingKnob, shiftKnob, gateKnob, depthKnob, smoothKnob, resoKnob, mixKnob;
+    juce::Label lengthLabel, swingLabel, shiftLabel, gateLabel, depthLabel, smoothLabel, resoLabel, mixLabel;
+
+    // Toolbar: set the filter mode of every "on" step, and randomize parts of the pattern
+    juce::Label setAllLabel, randomLabel;
+    std::array<juce::TextButton, 4> setAllButtons;   // Full / Low / Band / High
+    std::array<juce::TextButton, 4> randomButtons;   // All / On-Off / Type / Freq
     juce::Random rng;
+    juce::TooltipWindow tooltipWindow { this, 600 };
 
     // Step grid
     struct StepColumn

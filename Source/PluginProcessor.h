@@ -42,9 +42,22 @@ public:
     // Read by the editor to highlight the playing step (-1 before the first block)
     std::atomic<int> currentStep { -1 };
 
-    // Message thread only (Randomize button). Rolls new on/off, mode and frequency
-    // for every step, sent to the host as gestures so it can be undone and recorded.
-    void randomisePattern (juce::Random& rng);
+    // Pattern actions for the editor buttons (message thread only). Changes are sent
+    // to the host as gestures, so they can be undone and recorded as automation.
+    enum RandomiseFlags { randomOnOff = 1, randomModes = 2, randomFreqs = 4, randomAll = 7 };
+    void randomisePattern (juce::Random& rng, int flags = randomAll);
+    void setModeForActiveSteps (int mode);   // every step that is on gets this filter mode
+
+    // Where a position (in steps, from the song start) falls once swing is applied.
+    // Steps come in pairs; swing 0.5 is straight, above that the second step of each
+    // pair starts later (0.667 is a triplet shuffle) and the first step gets longer.
+    static void swungStep (double stepPos, float swing, juce::int64& stepIndex, float& phase);
+
+    // A step's filter frequency after the global Shift (in octaves), kept between 20 Hz and maxFreq
+    static float shiftedFreq (float stepFreq, float shiftOctaves, float maxFreq)
+    {
+        return juce::jlimit (20.0f, maxFreq, stepFreq * std::exp2 (shiftOctaves));
+    }
 
     static juce::StringArray rateNames() { return { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" }; }
     static juce::StringArray modeNames() { return { "Full", "Low", "Band", "High" }; }
@@ -82,6 +95,8 @@ private:
     std::atomic<float>* smoothParam = nullptr;
     std::atomic<float>* resoParam = nullptr;
     std::atomic<float>* mixParam = nullptr;
+    std::atomic<float>* swingParam = nullptr;
+    std::atomic<float>* shiftParam = nullptr;
     std::array<std::atomic<float>*, numSteps> stepOn {}, stepMode {}, stepFreq {};
 
     double sr = 44100.0;

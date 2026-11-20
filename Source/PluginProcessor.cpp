@@ -33,6 +33,8 @@ TransformerGateProcessor::TransformerGateProcessor()
     smoothParam = apvts.getRawParameterValue ("smooth");
     resoParam   = apvts.getRawParameterValue ("reso");
     mixParam    = apvts.getRawParameterValue ("mix");
+    swingParam  = apvts.getRawParameterValue ("swing");
+    shiftParam  = apvts.getRawParameterValue ("shift");
 
     for (int s = 0; s < numSteps; ++s)
     {
@@ -70,6 +72,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout TransformerGateProcessor::cr
         layout.add (std::make_unique<AudioParameterFloat> (ParameterID { stepId (s, "freq"), 1 }, "Step " + n + " Freq",
                         NormalisableRange<float> (20.0f, 20000.0f, 0.0f, 0.25f), 1000.0f, hertz()));
     }
+
+    // Added in 0.2.0. Kept after the step parameters so existing parameter order is unchanged.
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "swing", 2 }, "Swing",
+                    NormalisableRange<float> (0.5f, 0.75f), 0.5f, percent()));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "shift", 2 }, "Freq Shift",
+                    NormalisableRange<float> (-3.0f, 3.0f), 0.0f,
+                    AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int)
+                    {
+                        return std::abs (v) < 0.005f ? String ("0 oct") : (v > 0.0f ? "+" : "") + String (v, 2) + " oct";
+                    })));
 
     return layout;
 }
@@ -130,8 +142,10 @@ void TransformerGateProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     // Scale those outputs down above Q 2 so the peak stays under about +6 dB.
     const float resoComp = juce::jmin (1.0f, 2.0f * k);
     const float mix = mixParam->load();
+    const float swing = swingParam->load();
     const float smoothCoeff = (float) std::exp (-1.0 / (smoothParam->load() * 0.001 * sr));
     const float maxFreq = (float) (sr * 0.45);
+    const float shift = shiftParam->load();
 
     // Snapshot step settings once per block
     std::array<bool, numSteps> on {};
@@ -141,7 +155,7 @@ void TransformerGateProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     {
         on[s] = stepOn[s]->load() > 0.5f;
         mode[s] = juce::jlimit (0, 3, (int) stepMode[s]->load());
-        targetLogFreq[s] = std::log (juce::jmin (stepFreq[s]->load(), maxFreq));
+        targetLogFreq[s] = std::log (shiftedFreq (stepFreq[s]->load(), shift, maxFreq));
     }
 
     auto* const* data = buffer.getArrayOfWritePointers();
@@ -149,10 +163,10 @@ void TransformerGateProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 
     for (int i = 0; i < numSamples; ++i)
     {
-        const double stepPos = (ppqStart + i * beatsPerSample) / beatsPerStep;
-        const double stepFloor = std::floor (stepPos);
-        step = (int) ((((juce::int64) stepFloor) % length + length) % length);
-        const float phase = (float) (stepPos - stepFloor);
+        juce::int64 stepIndex;
+        float phase;
+        swungStep ((ppqStart + i * beatsPerSample) / beatsPerStep, swing, stepIndex, phase);
+        step = (int) ((stepIndex % length + length) % length);
 
         // Gate opens for the first `gate` fraction of an "on" step; off steps sit at 1 - depth
         const float gateTarget = (on[(size_t) step] && phase < gate) ? 1.0f : offLevel;
@@ -188,24 +202,56 @@ void TransformerGateProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     currentStep.store (step, std::memory_order_relaxed);
 }
 
-void TransformerGateProcessor::randomisePattern (juce::Random& rng)
+void TransformerGateProcessor::swungStep (double stepPos, float swing, juce::int64& stepIndex, float& phase)
 {
-    auto set = [this] (const juce::String& id, float plainValue)
+    // Work in pairs of steps: the first lasts 2 * swing of the pair, the second the rest
+    const double pairPos = stepPos * 0.5;
+    const double pairFloor = std::floor (pairPos);
+    const double within = (pairPos - pairFloor) * 2.0;   // 0..2 steps into the pair
+    const double split = 2.0 * (double) swing;            // 1.0 when straight
+
+    if (within < split)
     {
-        auto* param = apvts.getParameter (id);
+        stepIndex = (juce::int64) pairFloor * 2;
+        phase = (float) (within / split);
+    }
+    else
+    {
+        stepIndex = (juce::int64) pairFloor * 2 + 1;
+        phase = (float) ((within - split) / (2.0 - split));
+    }
+}
+
+namespace
+{
+    void setParam (juce::RangedAudioParameter* param, float plainValue)
+    {
         param->beginChangeGesture();
         param->setValueNotifyingHost (param->convertTo0to1 (plainValue));
         param->endChangeGesture();
-    };
+    }
+}
 
-    // About 60% of steps on, and step 1 always on so the pattern is never silent
+void TransformerGateProcessor::randomisePattern (juce::Random& rng, int flags)
+{
     for (int s = 0; s < numSteps; ++s)
     {
-        set (stepId (s, "on"), (s == 0 || rng.nextFloat() < 0.6f) ? 1.0f : 0.0f);
-        set (stepId (s, "mode"), (float) rng.nextInt (modeNames().size()));
+        // About 60% of steps on, and step 1 always on so the pattern is never silent
+        if (flags & randomOnOff)
+            setParam (apvts.getParameter (stepId (s, "on")), (s == 0 || rng.nextFloat() < 0.6f) ? 1.0f : 0.0f);
+        if (flags & randomModes)
+            setParam (apvts.getParameter (stepId (s, "mode")), (float) rng.nextInt (modeNames().size()));
         // Log-uniform 80 Hz to 8 kHz: the range where filter sweeps are most audible
-        set (stepId (s, "freq"), 80.0f * std::pow (100.0f, rng.nextFloat()));
+        if (flags & randomFreqs)
+            setParam (apvts.getParameter (stepId (s, "freq")), 80.0f * std::pow (100.0f, rng.nextFloat()));
     }
+}
+
+void TransformerGateProcessor::setModeForActiveSteps (int mode)
+{
+    for (int s = 0; s < numSteps; ++s)
+        if (stepOn[(size_t) s]->load() > 0.5f)
+            setParam (apvts.getParameter (stepId (s, "mode")), (float) mode);
 }
 
 void TransformerGateProcessor::getStateInformation (juce::MemoryBlock& destData)

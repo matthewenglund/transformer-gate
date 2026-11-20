@@ -4,6 +4,7 @@ namespace
 {
     constexpr int margin = 16;
     constexpr int headerHeight = 110;
+    constexpr int toolbarHeight = 34;
     constexpr int columnWidth = 56;
     const juce::Colour background { 0xff1d1f24 };
     const juce::Colour accent { 0xffff8a3d };
@@ -22,15 +23,54 @@ TransformerGateEditor::TransformerGateEditor (TransformerGateProcessor& p)
     addAndMakeVisible (rateLabel);
 
     addKnob (lengthKnob, lengthLabel, "length", "Steps");
+    addKnob (swingKnob, swingLabel, "swing", "Swing");
+    addKnob (shiftKnob, shiftLabel, "shift", "Shift");
+    shiftKnob.setDoubleClickReturnValue (true, 0.0);
+    shiftKnob.setTooltip ("Moves every step's frequency up or down together. Double-click to reset");
     addKnob (gateKnob, gateLabel, "gate", "Gate");
     addKnob (depthKnob, depthLabel, "depth", "Depth");
     addKnob (smoothKnob, smoothLabel, "smooth", "Smooth");
     addKnob (resoKnob, resoLabel, "reso", "Reso");
     addKnob (mixKnob, mixLabel, "mix", "Mix");
 
-    randomButton.setTooltip ("New random on/off, mode and frequency for every step");
-    randomButton.onClick = [this] { proc.randomisePattern (rng); };
-    addAndMakeVisible (randomButton);
+    auto setupLabel = [this] (juce::Label& label, const juce::String& text)
+    {
+        label.setText (text, juce::dontSendNotification);
+        label.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+        label.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.6f));
+        label.setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (label);
+    };
+    setupLabel (setAllLabel, "SET ALL ON STEPS");
+    setupLabel (randomLabel, "RANDOMIZE");
+
+    for (int m = 0; m < 4; ++m)
+    {
+        auto& b = setAllButtons[(size_t) m];
+        b.setButtonText (TransformerGateProcessor::modeNames()[m]);
+        b.setTooltip ("Set every step that is on to " + TransformerGateProcessor::modeNames()[m]);
+        b.onClick = [this, m] { proc.setModeForActiveSteps (m); };
+        addAndMakeVisible (b);
+    }
+
+    const std::pair<const char*, int> randomChoices[] = {
+        { "All", TransformerGateProcessor::randomAll },
+        { "On/Off", TransformerGateProcessor::randomOnOff },
+        { "Type", TransformerGateProcessor::randomModes },
+        { "Freq", TransformerGateProcessor::randomFreqs } };
+    const char* randomTips[] = {
+        "New random on/off, filter type and frequency for every step",
+        "Randomize only which steps are on (step 1 stays on)",
+        "Randomize only the filter type of every step",
+        "Randomize only the step frequencies (80 Hz to 8 kHz)" };
+    for (size_t i = 0; i < randomButtons.size(); ++i)
+    {
+        auto& b = randomButtons[i];
+        b.setButtonText (randomChoices[i].first);
+        b.setTooltip (randomTips[i]);
+        b.onClick = [this, flags = randomChoices[i].second] { proc.randomisePattern (rng, flags); };
+        addAndMakeVisible (b);
+    }
 
     for (int s = 0; s < TransformerGateProcessor::numSteps; ++s)
     {
@@ -63,7 +103,7 @@ TransformerGateEditor::TransformerGateEditor (TransformerGateProcessor& p)
         sliderAttachments.push_back (std::make_unique<SliderAttachment> (apvts, TransformerGateProcessor::stepId (s, "freq"), col.freqKnob));
     }
 
-    setSize (margin * 2 + columnWidth * TransformerGateProcessor::numSteps, 300);
+    setSize (margin * 2 + columnWidth * TransformerGateProcessor::numSteps, 300 + toolbarHeight);
     startTimerHz (30);
 }
 
@@ -106,10 +146,9 @@ void TransformerGateEditor::paint (juce::Graphics& g)
 void TransformerGateEditor::resized()
 {
     auto area = getLocalBounds().reduced (margin);
-    randomButton.setBounds (area.getRight() - 110, 6, 110, 26);
     auto header = area.removeFromTop (headerHeight).withTrimmedTop (28);
 
-    const int knobWidth = header.getWidth() / 7;
+    const int knobWidth = header.getWidth() / 9;
     auto place = [&] (juce::Component& control, juce::Label& label, bool isCombo)
     {
         auto slot = header.removeFromLeft (knobWidth).reduced (6, 0);
@@ -118,13 +157,31 @@ void TransformerGateEditor::resized()
     };
     place (rateBox, rateLabel, true);
     place (lengthKnob, lengthLabel, false);
+    place (swingKnob, swingLabel, false);
     place (gateKnob, gateLabel, false);
     place (depthKnob, depthLabel, false);
     place (smoothKnob, smoothLabel, false);
+    place (shiftKnob, shiftLabel, false);
     place (resoKnob, resoLabel, false);
     place (mixKnob, mixLabel, false);
 
-    gridArea = area.withTrimmedTop (8);
+    auto toolbar = area.removeFromTop (toolbarHeight).withTrimmedTop (6);
+    setAllLabel.setBounds (toolbar.removeFromLeft (120));
+    toolbar.removeFromLeft (6);
+    for (auto& b : setAllButtons)
+    {
+        b.setBounds (toolbar.removeFromLeft (58));
+        toolbar.removeFromLeft (4);
+    }
+    for (auto it = randomButtons.rbegin(); it != randomButtons.rend(); ++it)
+    {
+        it->setBounds (toolbar.removeFromRight (58));
+        toolbar.removeFromRight (4);
+    }
+    toolbar.removeFromRight (2);
+    randomLabel.setBounds (toolbar.removeFromRight (90));
+
+    gridArea = area.withTrimmedTop (4);
     for (int s = 0; s < TransformerGateProcessor::numSteps; ++s)
     {
         auto col = juce::Rectangle<int> (gridArea.getX() + s * columnWidth, gridArea.getY(), columnWidth, gridArea.getHeight()).reduced (4, 6);
