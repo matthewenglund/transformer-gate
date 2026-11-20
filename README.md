@@ -26,16 +26,22 @@ The pattern follows the DAW's tempo and position while playing, and keeps runnin
 
 ## Install on the music Mac
 
-1. Copy the zip over and unzip it.
-2. Move the files:
-   - `Transformer Gate.component` → `~/Library/Audio/Plug-Ins/Components/` (Logic and Live)
-   - `Transformer Gate.vst3` → `~/Library/Audio/Plug-Ins/VST3/` (Live)
-3. The plugin is not notarized, so macOS may block it after the copy. Clear the download flag in Terminal:
-   ```
-   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Transformer Gate.component" ~/Library/Audio/Plug-Ins/VST3/"Transformer Gate.vst3"
-   ```
-4. Live: Settings → Plug-Ins → turn on "Use Audio Units v2" and/or "Use VST3 Plug-In System Folders", then Rescan. Logic: it scans on launch; check Plug-in Manager if it shows as failed.
-5. Try it first in a throwaway project.
+**Installer (recommended):** copy `Transformer-Gate-<version>-mac-arm64.pkg` over and double-click it. It asks for your Mac password and installs:
+- `Transformer Gate.component` (Logic and Live) to `/Library/Audio/Plug-Ins/Components/`
+- `Transformer Gate.vst3` (Live) to `/Library/Audio/Plug-Ins/VST3/`
+
+Click Customize on the Installation Type step to install only one format. The installer removes older hand-copied versions from `~/Library/Audio/Plug-Ins` so the plugin does not show up twice.
+
+The installer is not signed with an Apple Developer ID, so the first time macOS says it "cannot verify" it. Click Done, open System Settings > Privacy & Security, scroll down, and click **Open Anyway** next to the Transformer Gate message. Then open the installer again.
+
+After installing: in Live, open Settings > Plug-Ins, turn on "Use Audio Units v2" and/or "Use VST3 Plug-In System Folders", then Rescan. Logic scans on its next launch (check Plug-in Manager if it shows as failed). Try it first in a throwaway project.
+
+**Manual (zip):** copy the `.component` to `~/Library/Audio/Plug-Ins/Components/` and the `.vst3` to `~/Library/Audio/Plug-Ins/VST3/`, then clear the download flag:
+```
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Transformer Gate.component" ~/Library/Audio/Plug-Ins/VST3/"Transformer Gate.vst3"
+```
+
+**Uninstall:** delete the two bundles from `/Library/Audio/Plug-Ins/Components/` and `/Library/Audio/Plug-Ins/VST3/`.
 
 ## Build
 
@@ -45,6 +51,7 @@ JUCE 8.0.15 is a git submodule. After cloning, fetch it with `git submodule upda
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ./build/StressTest_artefacts/Release/StressTest     # offline stress test + CPU benchmark
+installer/build_installer.sh                        # builds dist/Transformer-Gate-<version>-mac-arm64.pkg
 ```
 
 Only the Xcode command line tools are needed (no full Xcode). Requires `cmake` and `ninja` (Homebrew).

@@ -1,0 +1,16 @@
+#!/bin/bash
+# Runs as root after the plugins are copied into /Library/Audio/Plug-Ins.
+
+# Remove older hand-installed copies of this plugin from the user's own plug-in
+# folders, so Live and Logic do not list it twice. Only these exact bundles are touched.
+console_user=$(stat -f%Su /dev/console)
+if [ -n "$console_user" ] && [ "$console_user" != "root" ]; then
+    user_home=$(dscl . -read "/Users/$console_user" NFSHomeDirectory | awk '{print $2}')
+    rm -rf "$user_home/Library/Audio/Plug-Ins/Components/Transformer Gate.component"
+    rm -rf "$user_home/Library/Audio/Plug-Ins/VST3/Transformer Gate.vst3"
+fi
+
+# Make the system notice the new Audio Unit without a restart
+killall -9 AudioComponentRegistrar 2>/dev/null
+
+exit 0

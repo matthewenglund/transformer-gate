@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "")
 
-project(TransformerGate VERSION 0.1.0)
+project(TransformerGate VERSION 0.1.1)
 
 add_subdirectory(JUCE)
 
