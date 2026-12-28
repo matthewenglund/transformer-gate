@@ -75,3 +75,7 @@ Only the Xcode command line tools are needed (no full Xcode). Requires `cmake` a
 - Apple `auval`: AU VALIDATION SUCCEEDED
 - StressTest: 4 sample rates × 6 block sizes (1 to 2048) × random/min/max/stopped-transport parameter sweeps, no invalid output; settings save/restore round trip OK
 - CPU: about 0.08% of one core per stereo instance (48 kHz, 128-sample buffer)
+
+## License
+
+Copyright (C) 2026 Matt Englund. Licensed under the GNU Affero General Public License v3.0 (see `LICENSE`). Built with [JUCE](https://juce.com), used under its AGPLv3 license.
