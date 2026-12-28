@@ -17,15 +17,18 @@ A tempo-synced step gate ("transformer" effect) where every step also sets its o
 | Mix | Dry/wet |
 | Step button | Toggle the step on/off |
 | Mode button | Click to cycle Full / Low / Band / High |
-| Step knob | That step's filter frequency |
+| Frequency lane | Bar graph of every step's filter frequency (20 Hz to 20 kHz, colored by filter type). Click or drag across it to draw frequencies, Shift-drag to fine-tune one step, double-click a step to reset it to 1 kHz. A stroke is one undo in the DAW. With Shift active, a thin line on each bar marks the frequency you hear |
+| Value boxes | Under each step: click to type a frequency (`250`, `1.2k`) |
 | Set All On Steps | Full / Low / Band / High: sets the filter type of every step that is on. Off steps keep theirs |
 | Randomize | All: new on/off, type and frequency for every step. On/Off, Type, Freq: randomize only that part. Frequencies land between 80 Hz and 8 kHz; step 1 always stays on. DAW undo reverts any of these |
+
+**Sliders:** drag from anywhere on a slider (it moves with the mouse, it doesn't jump to the click). Shift-drag for fine moves, double-click to reset to default, click the value to type one (`50%`, `1.2k`, `3 ms`), scroll wheel to nudge.
 
 ## Automation
 
 All 57 parameters can be automated from Live or Logic: the 9 global controls (Rate, Steps, Swing, Gate, Depth, Smooth, Freq Shift, Reso, Mix) plus On, Mode and Freq for each of the 16 steps. The Set All and Randomize buttons are not parameters themselves; they write new values into the step parameters, so if you press one while recording automation the new pattern gets recorded. Projects saved with 0.1.x open with Swing at 50% (straight) and Shift at 0.
 
-The pattern follows the DAW's tempo and position while playing, and keeps running at the DAW tempo while stopped so you can audition it.
+The pattern follows the DAW's tempo and beat position while playing (not timecode): steps are counted from the start of the song, so it stays locked through tempo changes, loops and jumps, and with 8 or 16 steps in 4/4 step 1 always lands on a downbeat. Odd lengths drift across bar lines like a polyrhythm, the same way on every playback. While stopped it keeps running at the DAW tempo so you can audition it.
 
 ## Install on the music Mac
 
@@ -59,7 +62,10 @@ installer/build_installer.sh                        # builds dist/Transformer-Ga
 
 Only the Xcode command line tools are needed (no full Xcode). Requires `cmake` and `ninja` (Homebrew).
 
-## Test results (2026-11-20, M4, v0.2.0)
+## Test results (2026-11-21, M4, v0.3.0)
+
+- Frequency lane: one fast stroke across the lane fills all 16 steps as a rising ramp, with exactly one undo gesture per touched step; Shift-drag moves only the clicked step at a fifth of the speed
+- Typed values: `1.2k`, `250 Hz`, `50%` and `25` (on a % control) parse correctly
 
 - Randomize: each scope (On/Off, Type, Freq) changes only its own part; full rolls stay in range with step 1 on (100 rounds)
 - Set All On Steps: only steps that are on change (100 rounds)
